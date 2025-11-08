@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import ConnectEmail from "./pages/ConnectEmail";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
+import React from "react";
 
 const queryClient = new QueryClient();
 
@@ -52,7 +53,14 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
-      <Route path="/connect-email" element={<ConnectEmail />} />
+      <Route
+        path="/connect-email"
+        element={
+          <ProtectedRoute>
+            <ConnectEmail />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/settings"
         element={
@@ -66,18 +74,30 @@ const AppRoutes = () => {
   );
 };
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <AppProvider>
-          <AppRoutes />
-        </AppProvider>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+const App = () => {
+  // Force dark theme across the app by default so the site's dark tokens apply
+  // This uses the CSS variables defined in src/index.css (.dark selector)
+  React.useEffect(() => {
+    try {
+      document.documentElement.classList.add('dark');
+    } catch (e) {
+      // ignore in non-browser environments
+    }
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <AppProvider>
+            <AppRoutes />
+          </AppProvider>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;

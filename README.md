@@ -1,73 +1,118 @@
-# Welcome to your Lovable project
+# Multi Mail Manager
 
-## Project info
+Centralized inbox and intelligent filtering for multiple connected Gmail accounts with OTP-based authentication and a WhatsApp action pipeline.
 
-**URL**: https://lovable.dev/projects/804fcdb2-0e25-4c6e-8adc-3de6717624fe
+## Features
 
-## How can I edit this code?
+- OTP-only auth (phone number) – Google OAuth only for connecting mailboxes.
+- Connect and manage multiple Gmail accounts.
+- Unified inbox view + per-filter (rule) views.
+- Custom filter (rule) creation with four condition types (sender, subject, body, custom) and priority + action_type preset to `whatsapp`.
+- Real-time stats (filtered emails, unread counts, today’s volume, active filters, connected accounts) with client-side caching.
+- Email preview with full message body parsing.
+- Dark, minimal UI using Tailwind + shadcn-ui components.
+- Context-level caching layer to avoid repeated API hits (stats, accounts, filters, emails).
 
-There are several ways of editing your application.
+## Tech Stack
 
-**Use Lovable**
+| Layer        | Stack                              |
+|--------------|-------------------------------------|
+| Build Tool   | Vite                                |
+| Language     | TypeScript                          |
+| UI Library   | React + shadcn-ui                   |
+| Styling      | Tailwind CSS                        |
+| Icons        | Lucide                              |
+| HTTP Client  | Axios (with interceptors)           |
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/804fcdb2-0e25-4c6e-8adc-3de6717624fe) and start prompting.
+## Getting Started
 
-Changes made via Lovable will be committed automatically to this repo.
+Prerequisites:
+- Node.js (LTS). Recommended: install via [nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+Clone and run:
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
 git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+cd multi-inbox-ai
+npm install
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Open the local development URL printed in the terminal (typically `http://localhost:5173`).
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Project Structure (Summary)
 
-**Use GitHub Codespaces**
+```
+src/
+	context/        # AppContext with caching (stats, filters, accounts, emails)
+	services/       # API clients (auth, gmail, filters, users)
+	components/     # Layout, dashboard, UI primitives (shadcn)
+	pages/          # Route-level pages (Dashboard, Settings, ConnectEmail, etc.)
+	lib/            # Utilities (class merging, etc.)
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## Caching Layer Overview
 
-## What technologies are used for this project?
+The `AppContext` exposes cache-backed getters:
 
-This project is built with:
+- `getStats({ force? })`
+- `getAccounts({ force? })`
+- `getFilters({ force? })`
+- `getEmails(params, { force? })`
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+Each has a TTL (default ~45–60s). Use `force: true` to bypass cache.
 
-## How can I deploy this project?
+Example usage inside a component:
 
-Simply open [Lovable](https://lovable.dev/projects/804fcdb2-0e25-4c6e-8adc-3de6717624fe) and click on Share -> Publish.
+```tsx
+const { getEmails, getStats } = useApp();
+useEffect(() => {
+	(async () => {
+		const list = await getEmails({ filter: 'all' });
+		const stats = await getStats();
+	})();
+}, []);
+```
 
-## Can I connect a custom domain to my Lovable project?
+## Environment Variables
 
-Yes, you can!
+Set `VITE_API_BASE_URL` in a `.env` file (or rely on dev proxy `/api`).
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+```
+VITE_API_BASE_URL=https://your-api-host/api/v1
+```
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+## Scripts
+
+```sh
+npm run dev      # Start development server
+npm run build    # Production build
+npm run preview  # Preview production build locally
+```
+
+## Deployment
+
+Any static hosting that serves the `dist/` output works (e.g. Netlify, Vercel, Cloudflare Pages). Build first:
+
+```sh
+npm run build
+```
+
+Upload the `dist` folder or point your platform to it.
+
+## Contributing
+
+1. Fork / branch.
+2. Make changes.
+3. Ensure no TypeScript errors and app boots locally.
+4. Commit with clear messages.
+5. Open a PR.
+
+## License
+
+Proprietary (adjust if you choose an open-source license). Add a LICENSE file to formalize.
+
+## Notes
+
+Remove or adjust placeholder values like `<YOUR_GIT_URL>` before sharing externally.
+

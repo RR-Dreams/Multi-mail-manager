@@ -35,67 +35,72 @@ export const EmailList = ({ emails, selectedEmail, onEmailClick, onStarToggle }:
   }
 
   return (
-    <div className="flex-1 overflow-auto">
-      {emails.map((email) => (
-        <div
-          key={email.id}
-          onClick={() => onEmailClick(email)}
-          className={cn(
-            'p-4 border-b border-border cursor-pointer transition-all duration-200',
-            'hover:bg-accent/50',
-            selectedEmail?.id === email.id ? 'bg-accent' : '',
-            !email.isRead ? 'bg-muted/30' : ''
-          )}
-        >
-          <div className="flex items-start gap-3">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onStarToggle(email.id);
-              }}
-              className="mt-1 hover:scale-110 transition-transform"
-            >
-              <Star
-                className={cn(
-                  'h-5 w-5',
-                  email.isStarred
-                    ? 'fill-warning text-warning'
-                    : 'text-muted-foreground'
-                )}
-              />
-            </button>
+  <div className="flex-1 overflow-auto email-scroll">
+      {emails.map((email) => {
+        const isSelected = selectedEmail?.id === email.id;
+        return (
+          <div
+            key={email.id}
+            onClick={() => onEmailClick(email)}
+            // use CSS variables for exact colors requested; fallback classes keep other styles
+            style={{
+              backgroundColor: isSelected ? 'var(--email-item-selected-hex)' : 'var(--email-item-hex)'
+            }}
+            className={cn(
+              'p-2 border-b border-border cursor-pointer transition-all duration-200 rounded-sm',
+              'hover:brightness-110'
+            )}
+          >
+            <div className="flex items-start gap-2">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStarToggle(email.id);
+                }}
+                className="mt-0.5 hover:scale-110 transition-transform"
+              >
+                <Star
+                  className={cn(
+                    'h-4 w-4',
+                    email.isStarred
+                      ? 'fill-warning text-warning'
+                      : 'text-muted-foreground'
+                  )}
+                />
+              </button>
 
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1">
-                <span className={cn(
-                  'font-medium truncate',
-                  !email.isRead && 'font-semibold'
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between mb-0.5">
+                  <span className={cn(
+                    'text-sm truncate',
+                    !email.isRead && 'font-semibold'
+                  )}>
+                    {email.sender}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap ml-2">
+                    {email.date}
+                  </span>
+                </div>
+
+                <div className={cn(
+                  'text-sm mb-0.5 truncate',
+                  !email.isRead ? 'font-medium' : 'text-muted-foreground'
                 )}>
-                  {email.sender}
-                </span>
-                <span className="text-xs text-muted-foreground whitespace-nowrap ml-2">
-                  {email.date}
-                </span>
+                  {email.subject}
+                </div>
+
+                <p className="text-xs text-muted-foreground line-clamp-2 mb-1">
+                  {email.preview}
+                </p>
+
+                <Badge variant="outline" className="text-[11px]">
+                  {email.account}
+                </Badge>
               </div>
-
-              <div className={cn(
-                'text-sm mb-1 truncate',
-                !email.isRead ? 'font-medium' : 'text-muted-foreground'
-              )}>
-                {email.subject}
-              </div>
-
-              <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
-                {email.preview}
-              </p>
-
-              <Badge variant="outline" className="text-xs">
-                {email.account}
-              </Badge>
             </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 };

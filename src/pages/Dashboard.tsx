@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { cn } from '@/lib/utils';
 import { EmailList } from '@/components/dashboard/EmailList';
 import { EmailPreview } from '@/components/dashboard/EmailPreview';
 import { SearchBar } from '@/components/dashboard/SearchBar';
 import * as api from '@/services/api';
+import { usersAPI } from '@/services/api';
 import { useLocation } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { RefreshCw, Mail as MailIcon, Star, Zap } from 'lucide-react';
 
 interface Email {
   id: string;
@@ -29,6 +32,36 @@ export default function Dashboard() {
   const location = useLocation();
   const { toast } = useToast();
 
+  type Stats = {
+    total_filtered_emails: number;
+    unread_emails: number;
+    emails_today: number;
+    active_filters: number;
+    connected_emails: number;
+  };
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [statsLoading, setStatsLoading] = useState<boolean>(true);
+
+  const fetchStats = async () => {
+    try {
+      setStatsLoading(true);
+      const res = await usersAPI.getMeStats();
+      const data = res?.data || {};
+      setStats({
+        total_filtered_emails: Number(data.total_filtered_emails) || 0,
+        unread_emails: Number(data.unread_emails) || 0,
+        emails_today: Number(data.emails_today) || 0,
+        active_filters: Number(data.active_filters) || 0,
+        connected_emails: Number(data.connected_emails) || 0,
+      });
+    } catch (err) {
+      console.error('Failed to fetch stats', err);
+      setStats(null);
+    } finally {
+      setStatsLoading(false);
+    }
+  };
+
   useEffect(() => {
     // sync filter with query param ?filter=... and fetch immediately using the URL value to avoid stale state
     const params = new URLSearchParams(location.search);
@@ -43,13 +76,23 @@ export default function Dashboard() {
     }
   }, [location.search]);
 
+  useEffect(() => {
+    fetchStats();
+  }, [location.search]);
+
   const fetchEmails = async (activeFilter?: string) => {
     try {
       setIsLoading(true);
       const useFilter = activeFilter ?? filter;
+
+      // read filter_id from URL when in filtered mode
+      const params = new URLSearchParams(location.search);
+      const filterIdParam = params.get('filter_id');
+      const filterId = filterIdParam ? Number(filterIdParam) : undefined;
+
       if (useFilter === 'filtered') {
         // Call backend filtered emails endpoint
-        const resp = await api.emailAPI.listFilteredEmails({ page: 1, page_size: 50 });
+        const resp = await api.emailAPI.listFilteredEmails({ page: 1, page_size: 50, filter_id: filterId });
         const raw = resp.data?.emails || resp.data?.items || resp.data || [];
         const list = Array.isArray(raw)
           ? raw.map((it: any) => ({
@@ -64,7 +107,8 @@ export default function Dashboard() {
               account: it.account || it.connected_email || String(it.account_id || it.connected_email_id || 'filtered'),
             }))
           : [];
-        setEmails(list);
+    setEmails(list);
+    void fetchStats();
     } else {
   const resp = await api.gmailAPI.getAllInboxEmails({ max_results: 20, use_cache: true });
         const raw = resp.data?.emails || resp.data || [];
@@ -106,6 +150,7 @@ export default function Dashboard() {
         };
         const list = Array.isArray(raw) ? raw.map(normalize) : [];
         setEmails(list);
+        void fetchStats();
       }
     } catch (error) {
       console.error('Failed to fetch emails:', error);
@@ -142,9 +187,43 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className="h-full flex">
-        {/* Email List Panel */}
-        <div className="w-96 border-r border-border flex flex-col bg-card">
+  <div className="h-full flex flex-col gap-4 p-4 overflow-hidden">
+        {/* Stats Row */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          {[
+            { key: 'total_filtered_emails', label: 'Total Filtered', icon: MailIcon },
+            { key: 'unread_emails', label: 'Unread', icon: Zap },
+            { key: 'emails_today', label: 'Today', icon: RefreshCw },
+            { key: 'active_filters', label: 'Active Filters', icon: Star },
+            { key: 'connected_emails', label: 'Connected', icon: MailIcon },
+          ].map((item, idx) => {
+            const Icon = item.icon as any;
+            const value = (stats as any)?.[item.key] ?? 0;
+            return (
+              <div
+                key={item.key}
+                className="rounded-xl p-3 bg-white/[0.03] backdrop-blur-sm border border-white/10 flex items-center gap-3"
+              >
+                <div className="h-9 w-9 rounded-lg bg-white/[0.06] flex items-center justify-center">
+                  <Icon className="h-5 w-5 text-[#8DEBFF]" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">{item.label}</span>
+                  {statsLoading ? (
+                    <span className="h-5 w-10 rounded bg-white/10 animate-pulse" />
+                  ) : (
+                    <span className="text-xl font-semibold tracking-tight">{value}</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+  <div className="flex gap-4 flex-1 overflow-hidden">
+        {/* Middle: Mail list panel */}
+          <div className="w-96 flex flex-col bg-[rgba(255,255,255,0.02)] backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden">
+
           <SearchBar
             value={searchQuery}
             onChange={setSearchQuery}
@@ -152,23 +231,26 @@ export default function Dashboard() {
             currentFilter={filter}
           />
 
-          {isLoading ? (
-            <div className="flex-1 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : (
-            <EmailList
-              emails={filteredEmails}
-              selectedEmail={selectedEmail}
-              onEmailClick={handleEmailClick}
-              onStarToggle={handleStarToggle}
-            />
-          )}
+          <div className="flex-1 overflow-hidden flex flex-col">
+            {isLoading ? (
+              <div className="flex-1 flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-[#00E5FF]" />
+              </div>
+            ) : (
+              <EmailList
+                emails={filteredEmails}
+                selectedEmail={selectedEmail}
+                onEmailClick={handleEmailClick}
+                onStarToggle={handleStarToggle}
+              />
+            )}
+          </div>
         </div>
 
-        {/* Email Preview Panel */}
-        <div className="flex-1 bg-background">
+        {/* Right: Preview panel */}
+            <div className="flex-1 bg-[rgba(255,255,255,0.02)] backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden">
           <EmailPreview email={selectedEmail} />
+        </div>
         </div>
       </div>
     </DashboardLayout>

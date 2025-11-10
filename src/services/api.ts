@@ -139,3 +139,9 @@ export const notificationAPI = {
   updateSettings: (data: { whatsappNumber?: string; enabled?: boolean }) =>
     apiClient.patch('/notifications/settings', data),
 };
+
+// User stats (dashboard metrics)
+export const usersAPI = {
+  // GET /users/me/stats returns dashboard counters
+  getMeStats: () => apiClient.get('/users/me/stats'),
+};

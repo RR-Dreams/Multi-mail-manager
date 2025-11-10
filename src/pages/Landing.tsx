@@ -150,7 +150,7 @@ export default function Landing() {
             critical emails with AI-powered alerts.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" className="gap-2 shadow-glow" onClick={() => setShowOtpModal(true)}>
+            <Button size="lg" className="gap-2" onClick={() => setShowOtpModal(true)}>
               <Mail className="h-5 w-5" />
               Sign In
               <ArrowRight className="h-5 w-5" />
@@ -226,7 +226,7 @@ export default function Landing() {
           {features.map((feature, index) => (
             <div
               key={index}
-              className="p-6 rounded-xl border border-border bg-background hover:shadow-medium transition-all duration-300 animate-scale-in"
+              className="p-6 rounded-xl border border-border bg-background transition-all duration-300 animate-scale-in"
               style={{ animationDelay: `${index * 100}ms` }}
             >
               <div className="h-12 w-12 rounded-lg bg-gradient-primary flex items-center justify-center mb-4">
@@ -241,7 +241,7 @@ export default function Landing() {
 
       {/* CTA Section */}
       <section className="container mx-auto px-6 py-20 text-center">
-        <div className="max-w-3xl mx-auto bg-gradient-primary rounded-3xl p-12 shadow-glow">
+  <div className="max-w-3xl mx-auto bg-gradient-primary rounded-3xl p-12">
           <h2 className="text-4xl font-bold text-primary-foreground mb-4">
             Ready to Get Started?
           </h2>

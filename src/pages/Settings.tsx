@@ -185,7 +185,7 @@ export default function Settings() {
         </div>
 
         {/* Email Filters */}
-        <Card className="p-6">
+  <Card className="p-6 rounded-xl bg-[rgba(255,255,255,0.02)] backdrop-blur-sm border border-white/10">
           <h2 className="text-2xl font-semibold mb-4">Email Filters</h2>
           <p className="text-muted-foreground mb-6">
             Create filters by choosing a type and providing conditions. Conditions accept comma-separated values.
@@ -201,9 +201,9 @@ export default function Settings() {
 
           {/* Add Filter Modal */}
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-            <DialogContent>
+            <DialogContent className="bg-[rgba(11,18,42,0.92)] backdrop-blur-xl border border-white/10 sm:rounded-xl">
               <DialogHeader>
-                <DialogTitle>Create Filter</DialogTitle>
+                <DialogTitle className="text-[#8DEBFF]">Create Filter</DialogTitle>
                 <DialogDescription>
                   Choose a filter type, add one or more conditions (comma-separated), and an optional priority (0-100).
                 </DialogDescription>
@@ -212,7 +212,7 @@ export default function Settings() {
               <div className="mt-4 space-y-4">
                 <div>
                   <Label>Filter Type</Label>
-                  <select className="w-full rounded-md border border-input px-3 py-2" value={filterType} onChange={(e) => setFilterType(e.target.value as any)}>
+                  <select className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 focus:outline-none focus:border-white/20" value={filterType} onChange={(e) => setFilterType(e.target.value as any)}>
                     <option value="sender">Sender</option>
                     <option value="subject">Subject</option>
                     <option value="body">Body</option>
@@ -230,6 +230,7 @@ export default function Settings() {
                       inputMode="numeric"
                       pattern="\d*"
                       value={priorityInput}
+                      className="bg-white/5 border-white/10 focus-visible:ring-0 focus:border-white/20"
                       onChange={(e) => {
                         // Keep value as string to preserve partial input while typing
                         setPriorityInput((e.target as HTMLInputElement).value);
@@ -247,19 +248,19 @@ export default function Settings() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <Label>Sender</Label>
-                    <Input placeholder="alice@example.com, bob@org.com" value={senderInput} onChange={(e) => { setSenderInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!senderEnabled} />
+                    <Input placeholder="alice@example.com, bob@org.com" value={senderInput} onChange={(e) => { setSenderInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!senderEnabled} className="bg-white/5 border-white/10 focus-visible:ring-0 focus:border-white/20 disabled:opacity-60" />
                   </div>
                   <div>
                     <Label>Sender Domain</Label>
-                    <Input placeholder="example.com, org.com" value={senderDomainInput} onChange={(e) => { setSenderDomainInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!senderDomainEnabled} />
+                    <Input placeholder="example.com, org.com" value={senderDomainInput} onChange={(e) => { setSenderDomainInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!senderDomainEnabled} className="bg-white/5 border-white/10 focus-visible:ring-0 focus:border-white/20 disabled:opacity-60" />
                   </div>
                   <div>
                     <Label>Subject Contains</Label>
-                    <Input placeholder="invoice, urgent" value={subjectInput} onChange={(e) => { setSubjectInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!subjectEnabled} />
+                    <Input placeholder="invoice, urgent" value={subjectInput} onChange={(e) => { setSubjectInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!subjectEnabled} className="bg-white/5 border-white/10 focus-visible:ring-0 focus:border-white/20 disabled:opacity-60" />
                   </div>
                   <div>
                     <Label>Body Contains</Label>
-                    <Input placeholder="payment received, congratulations" value={bodyInput} onChange={(e) => { setBodyInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!bodyEnabled} />
+                    <Input placeholder="payment received, congratulations" value={bodyInput} onChange={(e) => { setBodyInput(e.target.value); setErrors(prev => ({ ...prev, conditions: undefined })); }} disabled={!bodyEnabled} className="bg-white/5 border-white/10 focus-visible:ring-0 focus:border-white/20 disabled:opacity-60" />
                   </div>
                 </div>
                 {errors.conditions ? <p className="text-sm text-destructive mt-1">{errors.conditions}</p> : null}
@@ -281,7 +282,10 @@ export default function Settings() {
 
           <div className="space-y-3">
             {filters.map((filter) => (
-              <div key={filter.id} className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-accent/50 transition-colors">
+              <div
+                key={filter.id}
+                className="flex items-center justify-between p-3 rounded-xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.05] transition-colors"
+              >
                 <div className="flex items-center gap-3">
                   <Switch checked={!!filter.enabled} onCheckedChange={() => handleToggleFilter(filter.id)} />
                   <div>
@@ -301,18 +305,6 @@ export default function Settings() {
         </Card>
 
         {/* Notifications section removed per request */}
-
-        {/* Webhook Status */}
-        <Card className="p-6 bg-gradient-primary border-none">
-          <h3 className="text-xl font-semibold text-primary-foreground mb-2">
-            Webhook Status
-          </h3>
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="bg-success text-success-foreground">
-              Active
-            </Badge>
-          </div>
-        </Card>
       </div>
       <FilterEditModal
         filterId={editFilterId}

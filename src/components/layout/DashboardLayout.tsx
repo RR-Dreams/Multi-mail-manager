@@ -11,7 +11,9 @@ export const DashboardLayout = ({ children }: DashboardLayoutProps) => {
     <div className="h-screen flex flex-col bg-background">
       <Header />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+        <div className="hidden md:block h-full">
+          <Sidebar />
+        </div>
         <main className="flex-1 overflow-hidden">{children}</main>
       </div>
     </div>

@@ -99,7 +99,7 @@ export const Sidebar = () => {
 	};
 
 	return (
-		<aside className="w-64 border-r border-sidebar-border bg-sidebar flex flex-col p-4 space-y-4 overflow-y-auto">
+		<aside className="w-64 h-full border-r border-sidebar-border bg-sidebar flex flex-col p-4 space-y-4 overflow-y-auto">
 			{/* Brand */}
 			<div className="flex items-center justify-start px-2">
 				<div className="flex items-center gap-2">

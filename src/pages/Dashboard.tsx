@@ -187,9 +187,9 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-  <div className="h-full flex flex-col gap-4 p-4 overflow-hidden">
+  <div className="h-full flex flex-col gap-3 md:gap-4 p-3 md:p-4 overflow-hidden">
         {/* Stats Row */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 md:gap-3">
           {[
             { key: 'total_filtered_emails', label: 'Total Filtered', icon: MailIcon },
             { key: 'unread_emails', label: 'Unread', icon: Zap },
@@ -220,9 +220,9 @@ export default function Dashboard() {
           })}
         </div>
 
-  <div className="flex gap-4 flex-1 overflow-hidden">
+  <div className="flex md:flex-row flex-col gap-3 md:gap-4 flex-1 overflow-hidden">
         {/* Middle: Mail list panel */}
-          <div className="w-96 flex flex-col bg-[rgba(255,255,255,0.02)] backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden">
+          <div className="md:w-96 w-full md:flex md:flex-col bg-[rgba(255,255,255,0.02)] backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden md:h-auto h-[45vh] flex flex-col">
 
           <SearchBar
             value={searchQuery}
@@ -248,7 +248,7 @@ export default function Dashboard() {
         </div>
 
         {/* Right: Preview panel */}
-            <div className="flex-1 bg-[rgba(255,255,255,0.02)] backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden">
+            <div className="flex-1 bg-[rgba(255,255,255,0.02)] backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden md:h-auto h-[55vh]">
           <EmailPreview email={selectedEmail} />
         </div>
         </div>

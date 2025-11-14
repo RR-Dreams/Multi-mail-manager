@@ -1,7 +1,7 @@
 import { Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { gmailAPI } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
+import { useApp } from '@/context/AppContext';
 
 interface Email {
   id: string;
@@ -23,12 +23,39 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
   const { toast } = useToast();
   const [message, setMessage] = useState<any | null>(null);
   const [loadingMessage, setLoadingMessage] = useState(false);
+  const { getMessage, getCachedMessage } = useApp();
+
+  // Basic sanitizer to remove scripts and inline event handlers
+  const sanitizeHtml = (html: string) => {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      // remove script and style tags
+      doc.querySelectorAll('script, style').forEach((n) => n.remove());
+      // remove inline event handlers and javascript: hrefs
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT, null);
+      let node: Element | null = walker.nextNode() as Element | null;
+      while (node) {
+        // remove attributes starting with on (onclick, onerror, etc.)
+        for (const attr of Array.from(node.attributes)) {
+          const name = attr.name.toLowerCase();
+          const val = attr.value || '';
+          if (name.startsWith('on') || (name === 'href' && val.trim().toLowerCase().startsWith('javascript:'))) {
+            node.removeAttribute(attr.name);
+          }
+        }
+        node = walker.nextNode() as Element | null;
+      }
+      return doc.body.innerHTML;
+    } catch (e) {
+      return html;
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
     const loadMessage = async () => {
       if (!email) return;
-      // If we have account and id, try to fetch full message from Gmail API
       const connectedId = email.account;
       const messageId = email.id;
       if (!connectedId || !messageId) {
@@ -36,13 +63,17 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
         return;
       }
 
+      // Quick show cached message if present (cached is a CachedMessage)
+      const cached = getCachedMessage(connectedId, messageId);
+      if (cached && mounted) {
+        setMessage(cached);
+      }
+
       setLoadingMessage(true);
       try {
-        const resp = await gmailAPI.getMessageById(connectedId, messageId, { format: 'full', use_cache: true });
+        const msg = await getMessage(connectedId, messageId, { format: 'full' });
         if (!mounted) return;
-        // backend shapes vary; prefer resp.data.message or resp.data
-        const data = resp.data?.message || resp.data || null;
-        setMessage(data);
+        if (msg) setMessage(msg);
       } catch (err: any) {
         console.error('Failed to fetch full message:', err);
         toast({ title: 'Error', description: 'Could not load full message', variant: 'destructive' });
@@ -55,7 +86,7 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
     loadMessage();
 
     return () => { mounted = false; };
-  }, [email, toast]);
+  }, [email, toast, getMessage, getCachedMessage]);
   if (!email) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-8 text-center">
@@ -107,8 +138,10 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
               let textPlain: string | null = null;
               try {
                 if (msg) {
-                  // case: direct html property
-                  if (msg.html) html = msg.html;
+                  // prefer normalized htmlBody from CachedMessage
+                  if ((msg as any).htmlBody) html = (msg as any).htmlBody as string;
+                  // case: direct html property on raw payload
+                  if (!html && (msg as any).html) html = (msg as any).html as string;
 
                   // case: payload.body.data (base64url)
                   const tryDecode = (b64: string) => {
@@ -124,8 +157,9 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
                     }
                   };
 
-                  if (!html && msg.payload) {
-                    const parts = msg.payload.parts || [];
+                  const payload = (msg as any).payload || (msg as any).raw?.payload;
+                  if (!html && payload) {
+                    const parts = payload.parts || [];
                     // look for text/html part
                     for (const p of parts) {
                       if (p.mimeType === 'text/html' && p.body?.data) {
@@ -147,12 +181,12 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
                       }
                     }
                     // fallback to payload.body.data
-                    if (!html && msg.payload.body && msg.payload.body.data) {
-                      html = tryDecode(msg.payload.body.data);
+                    if (!html && payload.body && payload.body.data) {
+                      html = tryDecode(payload.body.data);
                     }
                     // if still no html, try to extract plain text from parts
                     if (!html && !textPlain) {
-                      const flat = (msg.payload.parts || []).flatMap((p: any) => p.parts ? p.parts : [p]);
+                      const flat = (payload.parts || []).flatMap((p: any) => p.parts ? p.parts : [p]);
                       for (const p of flat) {
                         if (p.mimeType === 'text/plain' && p.body?.data) {
                           textPlain = tryDecode(p.body.data);
@@ -168,7 +202,8 @@ export const EmailPreview = ({ email }: EmailPreviewProps) => {
               }
 
               if (html) {
-                return <div dangerouslySetInnerHTML={{ __html: html }} />;
+                const safe = sanitizeHtml(html);
+                return <div dangerouslySetInnerHTML={{ __html: safe }} />;
               }
 
               // fallback to plain text or snippet/preview

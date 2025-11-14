@@ -21,6 +21,15 @@ type CachedEmailItem = {
   account: string;
 };
 
+type CachedMessage = {
+  id: string;
+  threadId?: string | number;
+  raw?: any;
+  payload?: any;
+  htmlBody?: string;
+  textBody?: string;
+};
+
 interface User {
   id: string;
   email: string;
@@ -33,7 +42,7 @@ interface AppContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (userData: User) => void;
-  logout: () => void;
+  logout: () => Promise<void>; // changed to match async logout implementation
   setUser: (user: User | null) => void;
   // Cached data + loaders
   stats: CachedStats | null;
@@ -54,6 +63,11 @@ interface AppContextType {
     opts?: { force?: boolean }
   ) => Promise<CachedEmailItem[]>;
   getCachedEmails: (params: { filter?: 'all' | 'filtered'; filter_id?: number; page?: number; page_size?: number }) => CachedEmailItem[] | undefined;
+  // Message (single email) helpers
+  getMessage: (connected_email_id: string | number, message_id: string, opts?: { force?: boolean; format?: string }) => Promise<CachedMessage | null>;
+  getCachedMessage: (connected_email_id: string | number, message_id: string) => CachedMessage | undefined;
+  invalidateMessage: (connected_email_id: string | number, message_id: string) => void;
+  invalidateEmails: (params?: { filter?: 'all' | 'filtered'; filter_id?: number }) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -67,6 +81,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const FILTERS_TTL = 60_000;
   const ACCOUNTS_TTL = 60_000;
   const EMAILS_TTL = 45_000;
+  const MESSAGES_TTL = 10 * 60_000; // 10 minutes per server caching note
 
   type CachedStats = {
     total_filtered_emails: number;
@@ -102,6 +117,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   // Emails keyed cache
   const emailsCache = useRef<Map<string, { data: CachedEmailItem[]; ts: number }>>(new Map());
+  const messagesCache = useRef<Map<string, { data: CachedMessage; ts: number }>>(new Map());
 
   const now = () => Date.now();
   const emailKey = (p: { filter?: 'all' | 'filtered'; filter_id?: number; page?: number; page_size?: number }) => {
@@ -270,6 +286,73 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     return undefined;
   };
 
+  const messageKey = (connected_email_id: string | number, message_id: string) => `msg:${connected_email_id}:${message_id}`;
+
+  const getCachedMessage = (connected_email_id: string | number, message_id: string) => {
+    const key = messageKey(connected_email_id, message_id);
+    const entry = messagesCache.current.get(key);
+    if (entry && now() - entry.ts < MESSAGES_TTL) return entry.data;
+    return undefined;
+  };
+
+  /**
+   * Fetch a single Gmail message. On the first request (no cached entry) we request fresh data
+   * from the backend with use_cache=false to bypass server-side Redis cache. Subsequent calls
+   * will use the cached value and request use_cache=true by default.
+   * Pass opts.force=true to bypass client cache and force a fresh fetch (and update cache).
+   */
+  const getMessage = async (
+    connected_email_id: string | number,
+    message_id: string,
+    opts?: { force?: boolean; format?: string }
+  ): Promise<CachedMessage | null> => {
+    const key = messageKey(connected_email_id, message_id);
+    const cached = messagesCache.current.get(key);
+    const force = !!opts?.force;
+
+    // If we have fresh client cache and not forced, return it
+    if (!force && cached && now() - cached.ts < MESSAGES_TTL) return cached.data;
+
+    try {
+      // If there was never a cached entry, ask backend to bypass its cache
+      const use_cache = cached ? true : false;
+      // If force is requested, bypass server cache as well
+      const serverUseCache = force ? false : use_cache;
+      const resp = await gmailAPI.getMessageById(connected_email_id, message_id, { format: opts?.format || 'full', use_cache: serverUseCache });
+      const raw = resp?.data || {};
+      const msg: CachedMessage = {
+        id: raw.id || message_id,
+        threadId: raw.threadId || raw.thread_id || raw.thread || undefined,
+        raw,
+        payload: raw.payload || raw,
+        htmlBody: raw.html || raw.payload?.body || raw.body || raw.htmlBody || undefined,
+        textBody: raw.text || raw.plainText || undefined,
+      };
+      messagesCache.current.set(key, { data: msg, ts: now() });
+      return msg;
+    } catch (e) {
+      console.error('getMessage failed', e);
+      // return cached if available even on error
+      return cached?.data || null;
+    }
+  };
+
+  const invalidateMessage = (connected_email_id: string | number, message_id: string) => {
+    const key = messageKey(connected_email_id, message_id);
+    messagesCache.current.delete(key);
+  };
+
+  const invalidateEmails = (params?: { filter?: 'all' | 'filtered'; filter_id?: number }) => {
+    if (!params) {
+      emailsCache.current.clear();
+      return;
+    }
+    const key = emailKey({ filter: params.filter ?? 'all', filter_id: params.filter_id, page: undefined, page_size: undefined });
+    for (const k of Array.from(emailsCache.current.keys())) {
+      if (k === key || k.startsWith(key)) emailsCache.current.delete(k);
+    }
+  };
+
   const getEmails: AppContextType['getEmails'] = async (params, opts) => {
     const key = emailKey(params);
     const force = !!opts?.force;
@@ -325,6 +408,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         getFilters,
         getEmails,
         getCachedEmails,
+        // message helpers
+        getMessage,
+        getCachedMessage,
+        invalidateMessage, // added to provider value
+        invalidateEmails,  // added to provider value
       }}
     >
       {children}
